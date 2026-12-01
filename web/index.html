@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RealmGuard — Gno.land Security Scanner & Audit Registry</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #131a26;
+      --surface-2: #1a2333;
+      --border: #263248;
+      --text: #e6edf7;
+      --muted: #8b9bb4;
+      --accent: #38bdf8;
+      --pass: #22c55e;
+      --warn: #f59e0b;
+      --fail: #ef4444;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 28px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #06101c;
+      font-size: 18px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      margin: 2px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .pill {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--accent);
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .search-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    input[type="text"] {
+      flex: 1;
+      min-width: 240px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 14px;
+      outline: none;
+    }
+    input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+    button {
+      background: var(--accent);
+      color: #06101c;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 20px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+    button:hover { opacity: 0.9; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .chips {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+      align-items: center;
+    }
+    .chips span {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .chip {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .chip:hover { border-color: var(--accent); color: var(--accent); }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .metric {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .metric-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .metric-val {
+      font-size: 24px;
+      font-weight: 800;
+      font-family: var(--mono);
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      font-family: var(--mono);
+    }
+    .badge-PASS { background: rgba(34, 197, 94, 0.15); color: var(--pass); border: 1px solid rgba(34, 197, 94, 0.35); }
+    .badge-WARN { background: rgba(245, 158, 11, 0.15); color: var(--warn); border: 1px solid rgba(245, 158, 11, 0.35); }
+    .badge-FAIL { background: rgba(239, 68, 68, 0.15); color: var(--fail); border: 1px solid rgba(239, 68, 68, 0.35); }
+    .finding {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-top: 10px;
+    }
+    .finding-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+    .sev {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+    .sev-critical, .sev-high { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
+    .sev-medium { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
+    .sev-low, .sev-info { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; }
+    pre {
+      background: #06090f;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #cbd5e1;
+      margin: 8px 0 0;
+    }
+    .muted { color: var(--muted); font-size: 13px; }
+    .error-box {
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fecaca;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-family: var(--mono);
+      font-size: 13px;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">RG</div>
+        <div>
+          <h1>RealmGuard</h1>
+          <p class="subtitle">Automated Gno.land Security Scanner &amp; On-Chain Audit Registry</p>
+        </div>
+      </div>
+      <div class="pill">Network: onyx-1</div>
+    </header>
+
+    <section class="card">
+      <div class="search-row">
+        <input id="targetInput" type="text" value="gno.land/r/demo/profile" placeholder="gno.land/r/..." />
+        <button id="scanBtn" type="button">Scan Realm</button>
+      </div>
+      <div class="chips">
+        <span>Try live examples:</span>
+        <button class="chip" type="button" data-target="gno.land/r/demo/profile">gno.land/r/demo/profile</button>
+        <button class="chip" type="button" data-target="gno.land/r/demo/boards">gno.land/r/demo/boards</button>
+        <button class="chip" type="button" data-target="gno.land/r/gnoland/home">gno.land/r/gnoland/home</button>
+        <button class="chip" type="button" data-target="local:realm">local:realm (RealmGuard)</button>
+      </div>
+    </section>
+
+    <div id="errorBox" class="error-box hidden"></div>
+
+    <section id="resultSection" class="hidden">
+      <div class="metrics">
+        <div class="metric">
+          <div class="metric-label">Status</div>
+          <div class="metric-val" id="statusVal">-</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Security Score</div>
+          <div class="metric-val" id="scoreVal">-</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Findings (C/H/M/L)</div>
+          <div class="metric-val" id="countsVal">-</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Files Analyzed</div>
+          <div class="metric-val" id="filesCountVal">-</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <strong>Source SHA-256 &amp; Files</strong>
+          <span class="muted" id="filesList"></span>
+        </div>
+        <pre id="hashVal"></pre>
+      </div>
+
+      <div class="card">
+        <strong>Security &amp; Quality Findings</strong>
+        <div id="findingsContainer" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <strong>Publish Attestation to RealmGuard On-Chain Registry</strong>
+          <button id="copyCmdBtn" class="chip" type="button">Copy gnokey command</button>
+        </div>
+        <pre id="cmdVal"></pre>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const targetInput = document.getElementById("targetInput");
+    const scanBtn = document.getElementById("scanBtn");
+    const errorBox = document.getElementById("errorBox");
+    const resultSection = document.getElementById("resultSection");
+    const statusVal = document.getElementById("statusVal");
+    const scoreVal = document.getElementById("scoreVal");
+    const countsVal = document.getElementById("countsVal");
+    const filesCountVal = document.getElementById("filesCountVal");
+    const filesList = document.getElementById("filesList");
+    const hashVal = document.getElementById("hashVal");
+    const findingsContainer = document.getElementById("findingsContainer");
+    const cmdVal = document.getElementById("cmdVal");
+    const copyCmdBtn = document.getElementById("copyCmdBtn");
+
+    async function runScan(target) {
+      errorBox.classList.add("hidden");
+      scanBtn.disabled = true;
+      scanBtn.textContent = "Scanning...";
+      try {
+        const res = await fetch(`/api/scan?target=${encodeURIComponent(target)}`);
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || `HTTP ${res.status}`);
+        }
+        statusVal.innerHTML = `<span class="badge badge-${data.status}">${data.status}</span>`;
+        scoreVal.textContent = `${data.score}/100`;
+        countsVal.textContent = `${data.counts.critical}/${data.counts.high}/${data.counts.medium}/${data.counts.low}`;
+        filesCountVal.textContent = String(data.filesAnalyzed.length);
+        filesList.textContent = data.filesAnalyzed.join(", ");
+        hashVal.textContent = data.sourceHash;
+        cmdVal.textContent = data.gnokeyCommand;
+
+        findingsContainer.innerHTML = "";
+        if (!data.findings || data.findings.length === 0) {
+          findingsContainer.innerHTML = `<p class="muted">No security or quality issues detected.</p>`;
+        } else {
+          for (const f of data.findings) {
+            const el = document.createElement("div");
+            el.className = "finding";
+            el.innerHTML = `
+              <div class="finding-head">
+                <strong>${f.ruleId}: ${f.title}</strong>
+                <span class="sev sev-${f.severity}">${f.severity}</span>
+              </div>
+              <div class="muted">${f.file}:${f.line} — ${f.recommendation}</div>
+              <pre></pre>
+            `;
+            el.querySelector("pre").textContent = f.snippet;
+            findingsContainer.appendChild(el);
+          }
+        }
+        resultSection.classList.remove("hidden");
+      } catch (err) {
+        errorBox.textContent = err.message || String(err);
+        errorBox.classList.remove("hidden");
+        resultSection.classList.add("hidden");
+      } finally {
+        scanBtn.disabled = false;
+        scanBtn.textContent = "Scan Realm";
+      }
+    }
+
+    scanBtn.addEventListener("click", () => runScan(targetInput.value.trim()));
+    targetInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") runScan(targetInput.value.trim());
+    });
+    document.querySelectorAll(".chip[data-target]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        targetInput.value = btn.dataset.target;
+        runScan(btn.dataset.target);
+      });
+    });
+    copyCmdBtn.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(cmdVal.textContent);
+      copyCmdBtn.textContent = "Copied!";
+      setTimeout(() => (copyCmdBtn.textContent = "Copy gnokey command"), 1500);
+    });
+
+    runScan(targetInput.value.trim());
+  </script>
+</body>
+</html>
