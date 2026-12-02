@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RealmGuard — Gno.land Security Scanner &amp; Audit Registry</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #131a26;
+      --surface-2: #1a2333;
+      --border: #263248;
+      --text: #e6edf7;
+      --muted: #8b9bb4;
+      --accent: #38bdf8;
+      --pass: #22c55e;
+      --warn: #f59e0b;
+      --fail: #ef4444;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 28px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #06101c;
+      font-size: 18px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      margin: 2px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .header-links {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .pill {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .pill:hover { border-color: var(--accent); }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .search-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    input[type="text"] {
+      flex: 1;
+      min-width: 240px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 14px;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--accent); }
+    button {
+      background: var(--accent);
+      color: #06101c;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 20px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+    button:hover { opacity: 0.9; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .chips {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+      align-items: center;
+    }
+    .chips span {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .chip {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .chip:hover { border-color: var(--accent); color: var(--accent); }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .metric {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .metric-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .metric-val {
+      font-size: 24px;
+      font-weight: 800;
+      font-family: var(--mono);
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      font-family: var(--mono);
+    }
+    .badge-PASS { background: rgba(34, 197, 94, 0.15); color: var(--pass); border: 1px solid rgba(34, 197, 94, 0.35); }
+    .badge-WARN { background: rgba(245, 158, 11, 0.15); color: var(--warn); border: 1px solid rgba(245, 158, 11, 0.35); }
+    .badge-FAIL { background: rgba(239, 68, 68, 0.15); color: var(--fail); border: 1px solid rgba(239, 68, 68, 0.35); }
+    .badge-INFO { background: rgba(56, 189, 248, 0.15); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.35); }
+    .finding {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-top: 10px;
+    }
+    .finding-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+    .sev {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+    .sev-critical, .sev-high { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
+    .sev-medium { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
+    .sev-low, .sev-info { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; }
+    pre {
+      background: #06090f;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #cbd5e1;
+      margin: 8px 0 0;
+    }
+    .muted { color: var(--muted); font-size: 13px; }
+    .error-box {
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fecaca;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-family: var(--mono);
+      font-size: 13px;
+      margin-bottom: 16px;
+    }
+    .hidden { display: none; }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">RG</div>
+        <div>
+          <h1>RealmGuard</h1>
+          <p class="subtitle">Automated Gno.land Security Scanner &amp; On-Chain Audit Registry</p>
+        </div>
+      </div>
+      <div class="header-links">
+        <a class="pill" href="https://onyx.testnets.gno.land/r/g1rlwpr332rvrjw773vxrfvc5fm6h52hl7tpzyl9/realmguard" target="_blank" rel="noreferrer">On-Chain Registry (gnoweb) ↗</a>
+        <span class="pill">Network: onyx-1</span>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="search-row">
+        <input id="targetInput" type="text" value="gno.land/r/demo/profile" placeholder="gno.land/r/..." />
+        <button id="scanBtn" type="button">Scan Realm</button>
+      </div>
+      <div class="chips">
+        <span>Live onyx-1 realms:</span>
+        <button class="chip" type="button" data-target="gno.land/r/demo/profile">gno.land/r/demo/profile</button>
+        <button class="chip" type="button" data-target="gno.land/r/sys/users">gno.land/r/sys/users</button>
+        <button class="chip" type="button" data-target="gno.land/r/g1rlwpr332rvrjw773vxrfvc5fm6h52hl7tpzyl9/realmguard">RealmGuard Registry</button>
+      </div>
+    </section>
+
+    <div id="errorBox" class="error-box hidden"></div>
+
+    <section id="resultSection" class="hidden">
+      <div class="metrics">
+        <div class="metric">
+          <div class="metric-label">Status</div>
+          <div class="metric-val" id="statusVal">-</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Security Score</div>
+          <div class="metric-val" id="scoreVal">-</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Findings (C/H/M/L)</div>
+          <div class="metric-val" id="countsVal">-</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Files Analyzed</div>
+          <div class="metric-val" id="filesCountVal">-</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px;">
+          <strong>On-Chain Registry Attestation (onyx-1)</strong>
+          <span id="onchainBadge"></span>
+        </div>
+        <div id="onchainDetails" class="muted"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <strong>Source SHA-256 &amp; Files</strong>
+          <span class="muted" id="filesList"></span>
+        </div>
+        <pre id="hashVal"></pre>
+      </div>
+
+      <div class="card">
+        <strong>Security &amp; Quality Findings</strong>
+        <div id="findingsContainer" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <strong>Publish Attestation to RealmGuard On-Chain Registry</strong>
+          <button id="copyCmdBtn" class="chip" type="button">Copy gnokey command</button>
+        </div>
+        <pre id="cmdVal"></pre>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const RPC_URL = "https://rpc.onyx.testnets.gno.land:443";
+    const REGISTRY_PATH = "gno.land/r/g1rlwpr332rvrjw773vxrfvc5fm6h52hl7tpzyl9/realmguard";
+
+    const targetInput = document.getElementById("targetInput");
+    const scanBtn = document.getElementById("scanBtn");
+    const errorBox = document.getElementById("errorBox");
+    const resultSection = document.getElementById("resultSection");
+    const statusVal = document.getElementById("statusVal");
+    const scoreVal = document.getElementById("scoreVal");
+    const countsVal = document.getElementById("countsVal");
+    const filesCountVal = document.getElementById("filesCountVal");
+    const onchainBadge = document.getElementById("onchainBadge");
+    const onchainDetails = document.getElementById("onchainDetails");
+    const filesList = document.getElementById("filesList");
+    const hashVal = document.getElementById("hashVal");
+    const findingsContainer = document.getElementById("findingsContainer");
+    const cmdVal = document.getElementById("cmdVal");
+    const copyCmdBtn = document.getElementById("copyCmdBtn");
+
+    function toHex(str) {
+      return "0x" + Array.from(new TextEncoder().encode(str), (b) => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function fromBase64(b64) {
+      if (!b64) return "";
+      const bin = atob(b64);
+      const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+      return new TextDecoder().decode(bytes);
+    }
+
+    async function abciQuery(path, data) {
+      const url = `${RPC_URL}/abci_query?path=${encodeURIComponent(`"${path}"`)}&data=${encodeURIComponent(toHex(data))}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`RPC HTTP ${res.status}`);
+      const json = await res.json();
+      const resp = json.result?.response;
+      if (resp?.ResponseBase?.Error) throw new Error(JSON.stringify(resp.ResponseBase.Error));
+      return fromBase64(resp?.ResponseBase?.Data ?? resp?.Value);
+    }
+
+    async function computeSourceHash(files) {
+      const sorted = files
+        .filter((f) => f.name.endsWith(".gno") || f.name === "gnomod.toml")
+        .sort((a, b) => a.name.localeCompare(b.name));
+      const payload = sorted.map((f) => `${f.name}\n${f.content.replace(/\r\n/g, "\n")}\n`).join("");
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(payload));
+      return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function runRulesBrowser(files, targetPath) {
+      const findings = [];
+      const isCode = (n) => n.endsWith(".gno") && !n.endsWith("_test.gno");
+      const lineAt = (txt, idx) => txt.slice(0, idx).split("\n").length;
+      const lineTxt = (txt, line) => (txt.split("\n")[line - 1] || "").trim();
+
+      for (const f of files) {
+        if (!isCode(f.name)) continue;
+        let m;
+        const adminRe = /^func\s+(Set|Update|Admin|Withdraw|Transfer|Mint|Burn|Delete|Remove|Pause|Owner)[A-Za-z0-9_]*\s*\(([^)]*)\)/gm;
+        while ((m = adminRe.exec(f.content)) !== null) {
+          const line = lineAt(f.content, m.index);
+          const win = f.content.slice(m.index, m.index + 800);
+          if (!(m[2] || "").includes("realm")) {
+            findings.push({ ruleId: "RG001", severity: "critical", title: "State-mutating exported function missing `cur realm`", file: f.name, line, snippet: lineTxt(f.content, line), recommendation: "Add `cur realm` parameter and check `cur.Previous().Address()`." });
+          } else if (!win.includes(".Previous()") && !win.includes("runtime.") && !win.includes("AssertOrigin") && !win.includes("onlyOwner") && !win.includes("isAuthorized")) {
+            findings.push({ ruleId: "RG001", severity: "critical", title: "Sensitive exported function lacks caller authorization check", file: f.name, line, snippet: lineTxt(f.content, line), recommendation: "Verify `cur.Previous().Address()` before mutating state." });
+          }
+        }
+        const iterRe = /\.Iterate\s*\([^)]*func\s*\([^)]*\)\s*bool\s*\{/g;
+        while ((m = iterRe.exec(f.content)) !== null) {
+          const line = lineAt(f.content, m.index);
+          const win = f.content.slice(m.index, m.index + 600);
+          if (!win.includes("return true") && !win.includes("limit") && !win.includes("max") && !win.includes("count >=") && !win.includes("count >")) {
+            findings.push({ ruleId: "RG002", severity: "high", title: "Unbounded AVL tree iteration (DoS / gas exhaustion risk)", file: f.name, line, snippet: lineTxt(f.content, line), recommendation: "Return `true` from `Iterate` once a page size or limit is reached." });
+          }
+        }
+        const ignRe = /^\s*_\s*=\s*[A-Za-z0-9_.]+\(/gm;
+        while ((m = ignRe.exec(f.content)) !== null) {
+          const line = lineAt(f.content, m.index);
+          findings.push({ ruleId: "RG003", severity: "medium", title: "Return value / potential error explicitly ignored", file: f.name, line, snippet: lineTxt(f.content, line), recommendation: "Check returned errors or booleans instead of discarding with `_ =`." });
+        }
+      }
+      if ((targetPath.includes("/r/") || !targetPath.includes("/p/")) && !files.some((f) => isCode(f.name) && /func\s+Render\s*\([^)]*string\)\s*string/.test(f.content))) {
+        findings.push({ ruleId: "RG004", severity: "medium", title: "Realm missing `Render(path string) string` entrypoint", file: files.find((f) => isCode(f.name))?.name || "realm", line: 1, snippet: "func Render(path string) string", recommendation: "Implement `Render(path string) string` for `gnoweb` inspection." });
+      }
+      if (!files.some((f) => f.name.endsWith("_test.gno"))) {
+        findings.push({ ruleId: "RG005", severity: "low", title: "No `*_test.gno` unit tests found", file: "package", line: 1, snippet: "(missing *_test.gno)", recommendation: "Add `*_test.gno` tests and run `gno test`." });
+      }
+      if (!files.some((f) => f.name === "gnomod.toml")) {
+        findings.push({ ruleId: "RG006", severity: "info", title: "Missing `gnomod.toml` manifest", file: "gnomod.toml", line: 1, snippet: "(missing gnomod.toml)", recommendation: 'Include `gnomod.toml` with `module` and `gno = "0.9"`.' });
+      }
+      return findings;
+    }
+
+    async function scanInBrowser(target) {
+      const cleanPath = target.trim().replace(/\/+$/, "");
+      const listing = await abciQuery("vm/qfile", cleanPath);
+      const names = listing.split(/\r?\n/).map((s) => s.trim()).filter((s) => s && (s.endsWith(".gno") || s === "gnomod.toml" || s === "README.md"));
+      const files = await Promise.all(names.map(async (name) => ({ name, content: await abciQuery("vm/qfile", `${cleanPath}/${name}`) })));
+      const sourceHash = await computeSourceHash(files);
+      const findings = runRulesBrowser(files, cleanPath);
+      const counts = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
+      const penalties = { critical: 35, high: 20, medium: 10, low: 5, info: 2 };
+      let score = 100;
+      for (const f of findings) {
+        counts[f.severity]++;
+        score -= penalties[f.severity];
+      }
+      score = Math.max(0, Math.min(100, score));
+      const status = counts.critical === 0 && score >= 80 ? "PASS" : counts.critical === 0 && score >= 50 ? "WARN" : "FAIL";
+      const summary = findings.length === 0 ? `Score ${score}/100. All RealmGuard checks passed.` : `Score ${score}/100 (${counts.critical}C/${counts.high}H/${counts.medium}M/${counts.low}L).`;
+      const gnokeyCommand = `gnokey maketx call --pkgpath="${REGISTRY_PATH}" --func="SubmitAudit" --args="${cleanPath}" --args="${sourceHash}" --args="${score}" --args="${counts.critical}" --args="${counts.high}" --args="${counts.medium}" --args="${counts.low}" --args="${summary}" --gas-fee="1000000ugnot" --gas-wanted="5000000" --remote="${RPC_URL}" --chainid="onyx-1" --broadcast=true <your-key>`;
+
+      let onchainAudit = null;
+      try {
+        const evalRes = await abciQuery("vm/qeval", `${REGISTRY_PATH}.GetLatestAudit(${JSON.stringify(cleanPath)})`);
+        const m = evalRes.match(/^\("((?:[^"\\]|\\.)*)"\s+string\)/);
+        if (m && m[1]) {
+          onchainAudit = JSON.parse(JSON.parse(`"${m[1]}"`));
+        }
+      } catch {}
+
+      return { targetPath: cleanPath, sourceHash, score, status, counts, findings, filesAnalyzed: names.sort(), gnokeyCommand, onchainAudit };
+    }
+
+    async function runScan(target) {
+      errorBox.classList.add("hidden");
+      scanBtn.disabled = true;
+      scanBtn.textContent = "Scanning...";
+      try {
+        let data;
+        try {
+          const res = await fetch(`/api/scan?target=${encodeURIComponent(target)}`);
+          const ct = res.headers.get("content-type") || "";
+          if (!ct.includes("application/json")) throw new Error("STATIC_MODE");
+          data = await res.json();
+          if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        } catch (err) {
+          if (err.message === "STATIC_MODE" || err.name === "TypeError") {
+            data = await scanInBrowser(target);
+          } else {
+            throw err;
+          }
+        }
+
+        statusVal.innerHTML = `<span class="badge badge-${data.status}">${data.status}</span>`;
+        scoreVal.textContent = `${data.score}/100`;
+        countsVal.textContent = `${data.counts.critical}/${data.counts.high}/${data.counts.medium}/${data.counts.low}`;
+        filesCountVal.textContent = String(data.filesAnalyzed.length);
+        filesList.textContent = data.filesAnalyzed.join(", ");
+        hashVal.textContent = data.sourceHash;
+        cmdVal.textContent = data.gnokeyCommand;
+
+        if (data.onchainAudit) {
+          const sameHash = data.onchainAudit.sourceHash === data.sourceHash;
+          onchainBadge.innerHTML = sameHash
+            ? `<span class="badge badge-PASS">VERIFIED ON-CHAIN</span>`
+            : `<span class="badge badge-WARN">STALE AUDIT (HASH CHANGED)</span>`;
+          onchainDetails.innerHTML = `Score: <strong>${data.onchainAudit.score}/100</strong> · Auditor: <code>${data.onchainAudit.auditor}</code> · Hash: <code>${String(data.onchainAudit.sourceHash).slice(0, 12)}...</code> · <a href="https://onyx.testnets.gno.land/r/g1rlwpr332rvrjw773vxrfvc5fm6h52hl7tpzyl9/realmguard?realm=${encodeURIComponent(data.targetPath)}" target="_blank" rel="noreferrer">View on gnoweb ↗</a>`;
+        } else {
+          onchainBadge.innerHTML = `<span class="badge badge-INFO">NOT YET ATTESTED</span>`;
+          onchainDetails.textContent = "No on-chain attestation recorded for this realm yet. Use the gnokey command below to publish one.";
+        }
+
+        findingsContainer.innerHTML = "";
+        if (!data.findings || data.findings.length === 0) {
+          findingsContainer.innerHTML = `<p class="muted">No security or quality issues detected.</p>`;
+        } else {
+          for (const f of data.findings) {
+            const el = document.createElement("div");
+            el.className = "finding";
+            el.innerHTML = `
+              <div class="finding-head">
+                <strong>${f.ruleId}: ${f.title}</strong>
+                <span class="sev sev-${f.severity}">${f.severity}</span>
+              </div>
+              <div class="muted">${f.file}:${f.line} — ${f.recommendation}</div>
+              <pre></pre>
+            `;
+            el.querySelector("pre").textContent = f.snippet;
+            findingsContainer.appendChild(el);
+          }
+        }
+        resultSection.classList.remove("hidden");
+      } catch (err) {
+        errorBox.textContent = err.message || String(err);
+        errorBox.classList.remove("hidden");
+        resultSection.classList.add("hidden");
+      } finally {
+        scanBtn.disabled = false;
+        scanBtn.textContent = "Scan Realm";
+      }
+    }
+
+    scanBtn.addEventListener("click", () => runScan(targetInput.value.trim()));
+    targetInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") runScan(targetInput.value.trim());
+    });
+    document.querySelectorAll(".chip[data-target]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        targetInput.value = btn.dataset.target;
+        runScan(btn.dataset.target);
+      });
+    });
+    copyCmdBtn.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(cmdVal.textContent);
+      copyCmdBtn.textContent = "Copied!";
+      setTimeout(() => (copyCmdBtn.textContent = "Copy gnokey command"), 1500);
+    });
+
+    runScan(targetInput.value.trim());
+  </script>
+</body>
+</html>

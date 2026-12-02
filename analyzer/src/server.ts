@@ -46,15 +46,19 @@ const server = http.createServer(async (req, res) => {
             rpcUrl,
           });
 
-      let onchainAudit: string | null = null;
+      let onchainAudit: Record<string, unknown> | null = null;
       try {
         const evalRes = await queryEval(
           registryPath,
           `GetLatestAudit(${JSON.stringify(result.targetPath)})`,
           rpcUrl
         );
-        if (evalRes && !evalRes.includes('("" string)')) {
-          onchainAudit = evalRes;
+        const match = evalRes.match(/^\("((?:[^"\\]|\\.)*)"\s+string\)/);
+        if (match && match[1]) {
+          const unescaped = JSON.parse(`"${match[1]}"`) as string;
+          if (unescaped) {
+            onchainAudit = JSON.parse(unescaped) as Record<string, unknown>;
+          }
         }
       } catch {
         // Registry may not be deployed at this path yet; ignore
