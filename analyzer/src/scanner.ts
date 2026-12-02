@@ -4,7 +4,7 @@ import path from "node:path";
 import { runAllRules } from "./rules.js";
 import type { AuditCounts, AuditResult, Finding, SourceFile } from "./types.js";
 
-const DEFAULT_REGISTRY_PATH = "gno.land/r/g1rlwpr332rvrjw773vxrfvc5fm6h52hl7tpzyl9/realmguard";
+const DEFAULT_REGISTRY_PATH = "gno.land/r/g1rlwpr332rvrjw773vxrfvc5fm6h52hl7tpzyl9/realmguard_v2";
 
 const SEVERITY_PENALTY: Record<Finding["severity"], number> = {
   critical: 35,

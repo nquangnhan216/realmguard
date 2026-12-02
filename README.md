@@ -1,35 +1,50 @@
 # RealmGuard
 
-**Automated Security & Quality Scanner + On-Chain Audit Registry for Gno.land Realms**
+**Automated Security & Quality Scanner, Remediation Engine, and Composable On-Chain Audit Registry for Gno.land Realms**
 
 Built for the **Gnome Tavern Hackathon | Gno.land**.
 
----
-
-## Overview
-
-Gno.land smart contracts (Realms) are deployed as readable Go-like source code. **RealmGuard** helps developers catch common Gno security and reliability pitfalls before deployment, and lets anyone verify a realm's automated audit status on-chain.
-
-### Components
-
-1. **On-Chain Registry Realm (`realm/`)**
-   - Pure Gno Realm (`gno = "0.9"`) storing audit attestations (`SubmitAudit`), JSON `qeval` lookups (`GetLatestAudit`), and a `Render()` Markdown dashboard with `PASS` / `WARN` / `FAIL` badges.
-2. **Static Analyzer, CLI & MCP Server (`analyzer/`)**
-   - Deterministic TypeScript scanner checking:
-     - `RG001`: Interrealm safety (`cur realm`, `cur.Previous().Address()`, legacy `std.PreviousRealm` warnings)
-     - `RG002`: Unbounded `avl.Tree.Iterate` loops (gas exhaustion / DoS)
-     - `RG003`: Ignored return values (`_ = ...`)
-     - `RG004`: Missing `Render(path string) string` entrypoint on realms
-     - `RG005`: Missing `*_test.gno` unit tests
-     - `RG006`: Missing `gnomod.toml`
-   - Fetches live `.gno` source directly from Gno.land RPC (`vm/qfile`) or scans local directories.
-   - Exposes an **MCP stdio server** (`scan_local_realm`, `scan_testnet_realm`, `get_onchain_audit`).
-3. **Web Dashboard (`web/`)**
-   - Clean browser UI to scan any `onyx-1` realm in real time and copy the `gnokey` command to publish the attestation on-chain.
+- **Live On-Chain Registry (`onyx-1`):** https://onyx.testnets.gno.land/r/g1rlwpr332rvrjw773vxrfvc5fm6h52hl7tpzyl9/realmguard_v2
+- **Realm Package Path:** `gno.land/r/g1rlwpr332rvrjw773vxrfvc5fm6h52hl7tpzyl9/realmguard_v2`
+- **Public Web Scanner (GitHub Pages):** https://nquangnhan216.github.io/realmguard/ *(zero-install browser scanner via ABCI `vm/qfile` + `vm/qeval`)*
 
 ---
 
-## Quick Start
+## Why RealmGuard?
+
+Gno.land smart contracts (Realms) are deployed as readable Go-like source code. **RealmGuard** catches Gno-specific security & reliability bugs before deployment, generates deterministic **diff patches & regression test stubs**, outputs **SARIF v2.1.0** for GitHub Code Scanning, and publishes verifiable SHA-256 audit attestations on-chain with a **composable cross-realm trust gate** (`IsTrusted`, `VerifySourceHash`).
+
+---
+
+## Security & Quality Rules (`RG001`–`RG010`)
+
+| Rule | Severity | Description |
+| --- | --- | --- |
+| `RG001` | Critical / High | Missing `cur realm` / `cur.Previous().Address()` authorization on state-mutating functions; deprecated `std.PreviousRealm` API |
+| `RG002` | High | Unbounded `avl.Tree.Iterate(...)` loops (gas exhaustion / DoS risk) |
+| `RG003` | Medium | Explicitly ignored return values (`_ = ...`) |
+| `RG004` | Medium | Realm missing `Render(path string) string` entrypoint |
+| `RG005` | Low | Missing `*_test.gno` unit tests |
+| `RG006` | Info | Missing `gnomod.toml` manifest |
+| `RG007` | High | `OriginCaller()` / `IsUser()` phishing risk (prefer `cur.Previous().Address()` / `IsUserCall()`) |
+| `RG008` | High | Persisted `banker.Banker` at package scope (capability leak across calls) |
+| `RG009` | Medium | `panic()` inside `Render()` breaking `gnoweb` UI |
+| `RG010` | Medium | State mutation after `cross(cur)` external realm call (Checks-Effects-Interactions violation) |
+
+---
+
+## Composable On-Chain Registry (`realm/`)
+
+The Gno Realm (`gno = "0.9"`) provides:
+- `SubmitAudit(cur realm, targetPath, sourceHash, score, criticalCount, highCount, mediumCount, lowCount, summary)`
+- `GetLatestAudit(targetPath string) string` — JSON response for `vm/qeval`
+- `IsTrusted(targetPath string, minScore int) bool` — Composable cross-realm gate (`criticalCount == 0 && score >= minScore`)
+- `VerifySourceHash(targetPath string, expectedHash string) bool` — Verifies live code hash matches audited hash
+- `Render(path string) string` — Markdown dashboard & per-realm audit history (`PASS` / `WARN` / `FAIL`)
+
+---
+
+## Quick Start (3 Minutes)
 
 ### 1. Run Gno Realm Tests
 
@@ -50,14 +65,17 @@ npm test
 ### 3. Scan a Local Realm or Live `onyx-1` Realm
 
 ```powershell
-# Scan local RealmGuard realm
-node dist/cli.js scan ../realm
+# Scan local realm with remediation patches
+node dist/cli.js scan ../realm --fix
 
 # Scan a live realm on onyx-1 testnet
 node dist/cli.js scan gno.land/r/demo/profile --rpc https://rpc.onyx.testnets.gno.land:443
+
+# Output SARIF v2.1.0 for GitHub Code Scanning
+node dist/cli.js scan ../realm --sarif > realmguard.sarif
 ```
 
-### 4. Start the Web Dashboard
+### 4. Start the Local Web Dashboard
 
 ```powershell
 cd analyzer
@@ -65,33 +83,20 @@ npm run web
 # Open http://localhost:4173
 ```
 
-### 5. Run as an MCP Server
+### 5. Run as an MCP Server (4 Tools)
+
+Exposes `scan_local_realm`, `scan_testnet_realm`, `get_onchain_audit`, and `generate_remediation`:
 
 ```powershell
 cd analyzer
 node dist/mcp.js
 ```
 
----
+### 6. Drop-In GitHub Action (`action.yml`)
 
-## Deploy to Gno.land `onyx-1` Testnet
-
-1. Create or import a key with `gnokey`:
-   ```powershell
-   gnokey add mykey
-   ```
-2. Fund your `g1...` address at `https://faucet.gno.land`.
-3. Update `module` in `realm/gnomod.toml` to your namespace (e.g. `gno.land/r/<your-namespace>/realmguard`).
-4. Deploy the realm:
-   ```powershell
-   gnokey maketx addpkg `
-     --pkgpath="gno.land/r/<your-namespace>/realmguard" `
-     --pkgdir="./realm" `
-     --gas-fee="1000000ugnot" `
-     --gas-wanted="8000000" `
-     --remote="https://rpc.onyx.testnets.gno.land:443" `
-     --chainid="onyx-1" `
-     --broadcast=true `
-     mykey
-   ```
-5. Publish an audit attestation using the `gnokey maketx call` command generated by the CLI or Web Dashboard.
+```yaml
+- uses: nquangnhan216/realmguard@main
+  with:
+    path: ./realm
+    sarif-file: realmguard.sarif
+```

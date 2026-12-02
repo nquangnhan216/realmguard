@@ -51,6 +51,18 @@ const TOOLS = [
       required: ["pkgPath"],
     },
   },
+  {
+    name: "generate_remediation",
+    description: "Scan a local Gno realm and return deterministic diff patches and regression test stubs for every finding.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        dirPath: { type: "string", description: "Path to the local Gno package directory" },
+        targetPath: { type: "string", description: "Optional Gno package path" },
+      },
+      required: ["dirPath"],
+    },
+  },
 ];
 
 async function handleRequest(req: JsonRpcRequest): Promise<void> {
@@ -88,9 +100,23 @@ async function handleRequest(req: JsonRpcRequest): Promise<void> {
         data = scanSourceFiles(args.pkgPath, files, { rpcUrl: rpc });
       } else if (name === "get_onchain_audit") {
         const rpc = args.rpcUrl || DEFAULT_RPC_URL;
-        const registry = args.registryPath || "gno.land/r/g1rlwpr332rvrjw773vxrfvc5fm6h52hl7tpzyl9/realmguard";
+        const registry = args.registryPath || "gno.land/r/g1rlwpr332rvrjw773vxrfvc5fm6h52hl7tpzyl9/realmguard_v2";
         const raw = await queryEval(registry, `GetLatestAudit(${JSON.stringify(args.pkgPath)})`, rpc);
         data = { registry, targetPath: args.pkgPath, raw };
+      } else if (name === "generate_remediation") {
+        const res = await scanLocalDirectory(args.dirPath, args.targetPath);
+        data = {
+          targetPath: res.targetPath,
+          score: res.score,
+          remediations: res.findings.map((f) => ({
+            ruleId: f.ruleId,
+            file: f.file,
+            line: f.line,
+            recommendation: f.recommendation,
+            fixPatch: f.fixPatch ?? null,
+            regressionTest: f.regressionTest ?? null,
+          })),
+        };
       } else {
         throw new Error(`Unknown tool: ${name}`);
       }

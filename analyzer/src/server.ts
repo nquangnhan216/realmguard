@@ -29,7 +29,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === "/api/scan") {
       const target = (url.searchParams.get("target") ?? "").trim();
       const rpcUrl = (url.searchParams.get("rpc") ?? DEFAULT_RPC_URL).trim();
-      const registryPath = (url.searchParams.get("registry") ?? "gno.land/r/g1rlwpr332rvrjw773vxrfvc5fm6h52hl7tpzyl9/realmguard").trim();
+      const registryPath = (url.searchParams.get("registry") ?? "gno.land/r/g1rlwpr332rvrjw773vxrfvc5fm6h52hl7tpzyl9/realmguard_v2").trim();
 
       if (!target) {
         sendJson(res, 400, { error: "Missing 'target' parameter (e.g. gno.land/r/demo/profile)" });
@@ -69,7 +69,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (url.pathname === "/api/registry") {
-      const registryPath = (url.searchParams.get("registry") ?? "gno.land/r/g1rlwpr332rvrjw773vxrfvc5fm6h52hl7tpzyl9/realmguard").trim();
+      const registryPath = (url.searchParams.get("registry") ?? "gno.land/r/g1rlwpr332rvrjw773vxrfvc5fm6h52hl7tpzyl9/realmguard_v2").trim();
       const rpcUrl = (url.searchParams.get("rpc") ?? DEFAULT_RPC_URL).trim();
       const markdown = await queryRender(registryPath, "", rpcUrl);
       sendJson(res, 200, { registryPath, markdown });

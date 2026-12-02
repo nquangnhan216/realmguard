@@ -13,6 +13,8 @@ export interface Finding {
   line: number;
   snippet: string;
   recommendation: string;
+  fixPatch?: string;
+  regressionTest?: string;
 }
 
 export interface AuditCounts {

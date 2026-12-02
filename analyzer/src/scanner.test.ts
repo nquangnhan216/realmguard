@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { toSarif } from "./sarif.js";
 import { computeSourceHash, scanSourceFiles } from "./scanner.js";
 import type { SourceFile } from "./types.js";
 
@@ -65,10 +66,49 @@ func ListAll() {
     assert.equal(res.status, "FAIL");
     assert.ok(res.counts.critical >= 1);
     assert.ok(res.counts.high >= 1);
-    assert.ok(res.findings.some((f) => f.ruleId === "RG001"));
+    assert.ok(res.findings.some((f) => f.ruleId === "RG001" && f.fixPatch));
     assert.ok(res.findings.some((f) => f.ruleId === "RG002"));
     assert.ok(res.findings.some((f) => f.ruleId === "RG004"));
     assert.ok(res.findings.some((f) => f.ruleId === "RG005"));
+  });
+
+  it("detects RG007 OriginCaller phishing, RG008 persisted banker, RG009 Render panic, and RG010 CEI", () => {
+    const files: SourceFile[] = [
+      { name: "gnomod.toml", content: 'module = "gno.land/r/demo/adv"\ngno = "0.9"\n' },
+      { name: "adv_test.gno", content: "package adv\n" },
+      {
+        name: "adv.gno",
+        content: `package adv
+var savedBanker = banker.NewBanker(banker.BankerTypeRealmSend)
+var paid bool
+
+func Claim(cur realm) {
+	caller := runtime.OriginCaller()
+	_ = caller
+	ext.Pay(cross(cur), 100)
+	paid = true
+}
+
+func Render(path string) string {
+	if path == "" {
+		panic("bad path")
+	}
+	return "ok"
+}
+`,
+      },
+    ];
+
+    const res = scanSourceFiles("gno.land/r/demo/adv", files);
+    const rules = new Set(res.findings.map((f) => f.ruleId));
+    assert.ok(rules.has("RG007"));
+    assert.ok(rules.has("RG008"));
+    assert.ok(rules.has("RG009"));
+    assert.ok(rules.has("RG010"));
+
+    const sarif = toSarif(res);
+    assert.equal(sarif.version, "2.1.0");
+    assert.ok(sarif.runs[0].results.length >= 4);
   });
 
   it("computes deterministic SHA-256 regardless of file order or CRLF", () => {

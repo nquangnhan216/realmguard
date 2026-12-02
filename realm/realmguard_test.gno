@@ -1,4 +1,4 @@
-package realmguard
+package realmguard_v2
 
 import (
 	"strings"
@@ -33,6 +33,15 @@ func TestSubmitAndQueryAudit(cur realm, t *testing.T) {
 	}
 	if got := GetAuditCount("gno.land/r/demo/counter"); got != 1 {
 		t.Fatalf("expected 1 audit for counter, got %d", got)
+	}
+	if !IsTrusted("gno.land/r/demo/counter", 80) {
+		t.Fatalf("expected counter to be trusted at minScore 80")
+	}
+	if !VerifySourceHash("gno.land/r/demo/counter", validHash1) {
+		t.Fatalf("expected validHash1 to verify")
+	}
+	if VerifySourceHash("gno.land/r/demo/counter", validHash2) {
+		t.Fatalf("expected mismatched hash to fail verification")
 	}
 
 	jsonStr := GetLatestAudit("gno.land/r/demo/counter")

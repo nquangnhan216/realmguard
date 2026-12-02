@@ -1,0 +1,29 @@
+name: "RealmGuard Gno Security Scan"
+description: "Run RealmGuard static security & quality checks on Gno.land realms and optionally emit SARIF v2.1.0"
+inputs:
+  path:
+    description: "Path to local Gno realm directory or gno.land/r/... package path"
+    required: true
+    default: "./realm"
+  sarif-file:
+    description: "Optional output path for SARIF v2.1.0 report"
+    required: false
+    default: "realmguard.sarif"
+runs:
+  using: "composite"
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: "22"
+    - name: Build RealmGuard Analyzer
+      shell: bash
+      run: |
+        cd "${{ github.action_path }}/analyzer"
+        npm ci
+        npm run build
+    - name: Run RealmGuard Scan
+      shell: bash
+      run: |
+        node "${{ github.action_path }}/analyzer/dist/cli.js" scan "${{ inputs.path }}" --sarif > "${{ inputs.sarif-file }}"
+        node "${{ github.action_path }}/analyzer/dist/cli.js" scan "${{ inputs.path }}" --fix

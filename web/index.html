@@ -242,7 +242,7 @@
         </div>
       </div>
       <div class="header-links">
-        <a class="pill" href="https://onyx.testnets.gno.land/r/g1rlwpr332rvrjw773vxrfvc5fm6h52hl7tpzyl9/realmguard" target="_blank" rel="noreferrer">On-Chain Registry (gnoweb) ↗</a>
+        <a class="pill" href="https://onyx.testnets.gno.land/r/g1rlwpr332rvrjw773vxrfvc5fm6h52hl7tpzyl9/realmguard_v2" target="_blank" rel="noreferrer">On-Chain Registry (gnoweb) ↗</a>
         <span class="pill">Network: onyx-1</span>
       </div>
     </header>
@@ -256,7 +256,7 @@
         <span>Live onyx-1 realms:</span>
         <button class="chip" type="button" data-target="gno.land/r/demo/profile">gno.land/r/demo/profile</button>
         <button class="chip" type="button" data-target="gno.land/r/sys/users">gno.land/r/sys/users</button>
-        <button class="chip" type="button" data-target="gno.land/r/g1rlwpr332rvrjw773vxrfvc5fm6h52hl7tpzyl9/realmguard">RealmGuard Registry</button>
+        <button class="chip" type="button" data-target="gno.land/r/g1rlwpr332rvrjw773vxrfvc5fm6h52hl7tpzyl9/realmguard_v2">RealmGuard v2 Registry</button>
       </div>
     </section>
 
@@ -315,7 +315,7 @@
 
   <script>
     const RPC_URL = "https://rpc.onyx.testnets.gno.land:443";
-    const REGISTRY_PATH = "gno.land/r/g1rlwpr332rvrjw773vxrfvc5fm6h52hl7tpzyl9/realmguard";
+    const REGISTRY_PATH = "gno.land/r/g1rlwpr332rvrjw773vxrfvc5fm6h52hl7tpzyl9/realmguard_v2";
 
     const targetInput = document.getElementById("targetInput");
     const scanBtn = document.getElementById("scanBtn");
@@ -472,7 +472,7 @@
           onchainBadge.innerHTML = sameHash
             ? `<span class="badge badge-PASS">VERIFIED ON-CHAIN</span>`
             : `<span class="badge badge-WARN">STALE AUDIT (HASH CHANGED)</span>`;
-          onchainDetails.innerHTML = `Score: <strong>${data.onchainAudit.score}/100</strong> · Auditor: <code>${data.onchainAudit.auditor}</code> · Hash: <code>${String(data.onchainAudit.sourceHash).slice(0, 12)}...</code> · <a href="https://onyx.testnets.gno.land/r/g1rlwpr332rvrjw773vxrfvc5fm6h52hl7tpzyl9/realmguard?realm=${encodeURIComponent(data.targetPath)}" target="_blank" rel="noreferrer">View on gnoweb ↗</a>`;
+          onchainDetails.innerHTML = `Score: <strong>${data.onchainAudit.score}/100</strong> · Auditor: <code>${data.onchainAudit.auditor}</code> · Hash: <code>${String(data.onchainAudit.sourceHash).slice(0, 12)}...</code> · <a href="https://onyx.testnets.gno.land/r/g1rlwpr332rvrjw773vxrfvc5fm6h52hl7tpzyl9/realmguard_v2?realm=${encodeURIComponent(data.targetPath)}" target="_blank" rel="noreferrer">View on gnoweb ↗</a>`;
         } else {
           onchainBadge.innerHTML = `<span class="badge badge-INFO">NOT YET ATTESTED</span>`;
           onchainDetails.textContent = "No on-chain attestation recorded for this realm yet. Use the gnokey command below to publish one.";

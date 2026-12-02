@@ -1,4 +1,4 @@
-package realmguard
+package realmguard_v2
 
 import (
 	"chain"
@@ -108,6 +108,25 @@ func GetAuditCount(targetPath string) int {
 // GetTotalAudits returns the total number of audits submitted to the registry.
 func GetTotalAudits() int {
 	return totalAudits
+}
+
+// IsTrusted returns true if targetPath has a latest audit with criticalCount == 0 and score >= minScore.
+// Designed for composable cross-realm security gates.
+func IsTrusted(targetPath string, minScore int) bool {
+	rec, ok := latestByPath[strings.TrimSpace(targetPath)]
+	if !ok {
+		return false
+	}
+	return rec.CriticalCount == 0 && rec.Score >= minScore
+}
+
+// VerifySourceHash returns true if targetPath's latest audited SHA-256 matches expectedHash.
+func VerifySourceHash(targetPath string, expectedHash string) bool {
+	rec, ok := latestByPath[strings.TrimSpace(targetPath)]
+	if !ok {
+		return false
+	}
+	return rec.SourceHash == strings.ToLower(strings.TrimSpace(expectedHash))
 }
 
 // Render displays the RealmGuard registry overview or a specific realm's audit report.

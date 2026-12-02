@@ -15,7 +15,7 @@ function isGnoCodeFile(name: string): boolean {
 
 /**
  * RG001: Checks exported crossing functions for proper `cur realm` / authorization patterns
- * and flags `std.PreviousRealm` deprecated imports or missing caller checks on admin-like functions.
+ * and flags deprecated `std` realm caller imports.
  */
 function checkInterrealmSafety(files: SourceFile[]): Finding[] {
   const findings: Finding[] = [];
@@ -24,7 +24,6 @@ function checkInterrealmSafety(files: SourceFile[]): Finding[] {
   for (const file of files) {
     if (!isGnoCodeFile(file.name)) continue;
 
-    // Flag deprecated "std" PreviousRealm usage in Gno 0.9+
     const stdPrevRe = /std\.(PreviousRealm|OriginCaller|GetOrigCaller)\s*\(/g;
     let m: RegExpExecArray | null;
     while ((m = stdPrevRe.exec(file.content)) !== null) {
@@ -38,10 +37,10 @@ function checkInterrealmSafety(files: SourceFile[]): Finding[] {
         snippet: getLineText(file.content, line),
         recommendation:
           "Use `cur realm` parameter with `cur.Previous().Address()` (Gno 0.9+) instead of legacy `std.PreviousRealm()` / `std.GetOrigCaller()`.",
+        fixPatch: `- caller := ${m[0]})\n+ caller := cur.Previous().Address()`,
       });
     }
 
-    // Flag sensitive/admin exported functions that accept `cur realm` (or `_ realm`) without checking caller
     while ((m = adminNameRe.exec(file.content)) !== null) {
       const params = m[2] ?? "";
       const line = getLineNumber(file.content, m.index);
@@ -57,6 +56,8 @@ function checkInterrealmSafety(files: SourceFile[]): Finding[] {
           snippet: getLineText(file.content, line),
           recommendation:
             "Add `cur realm` as the first parameter and verify `cur.Previous().Address()` for authorization.",
+          fixPatch: `+ func ${m[1]}...(cur realm, ...) {\n+   if cur.Previous().Address() != owner { panic("unauthorized") }`,
+          regressionTest: `func TestUnauthorizedCallerRejected(cur realm, t *testing.T) {\n\t// Invoke with non-owner realm and assert panic\n}`,
         });
       } else if (
         !bodyWindow.includes(".Previous()") &&
@@ -74,6 +75,7 @@ function checkInterrealmSafety(files: SourceFile[]): Finding[] {
           snippet: getLineText(file.content, line),
           recommendation:
             "Verify `cur.Previous().Address()` against an owner/admin/allowed address before mutating state.",
+          fixPatch: `+ if cur.Previous().Address() != owner {\n+   panic("unauthorized")\n+ }`,
         });
       }
     }
@@ -111,6 +113,7 @@ function checkUnboundedIteration(files: SourceFile[]): Finding[] {
           snippet: getLineText(file.content, line),
           recommendation:
             "Return `true` from the `Iterate` callback once a page size or maximum item limit is reached.",
+          fixPatch: `+ count := 0\n  tree.Iterate("", "", func(k string, v any) bool {\n+   count++\n+   return count >= 50\n  })`,
         });
       }
     }
@@ -119,9 +122,9 @@ function checkUnboundedIteration(files: SourceFile[]): Finding[] {
 }
 
 /**
- * RG003: Detects ignored errors (`_ = ...`) or unsafe `panic` patterns.
+ * RG003: Detects ignored return values (`_ = ...`).
  */
-function checkErrorAndPanicHandling(files: SourceFile[]): Finding[] {
+function checkIgnoredReturns(files: SourceFile[]): Finding[] {
   const findings: Finding[] = [];
   const ignoredErrRe = /^\s*_\s*=\s*[A-Za-z0-9_.]+\(/gm;
 
@@ -166,6 +169,7 @@ function checkRenderEntrypoint(files: SourceFile[], targetPath: string): Finding
       snippet: "func Render(path string) string",
       recommendation:
         "Implement `Render(path string) string` so users and `gnoweb` can inspect realm state directly.",
+      fixPatch: `+ func Render(path string) string {\n+   return "# Realm Status\\n"\n+ }`,
     },
   ];
 }
@@ -191,20 +195,143 @@ function checkUnitTestsPresent(files: SourceFile[]): Finding[] {
 }
 
 /**
- * RG006: Checks for `gnomod.toml` manifest and `README.md`.
+ * RG006: Checks for `gnomod.toml` manifest.
  */
 function checkMetadataAndDocs(files: SourceFile[]): Finding[] {
-  const findings: Finding[] = [];
-  if (!files.some((f) => f.name === "gnomod.toml")) {
-    findings.push({
+  if (files.some((f) => f.name === "gnomod.toml")) return [];
+  return [
+    {
       ruleId: "RG006",
       severity: "info",
       title: "Missing `gnomod.toml` manifest",
       file: "gnomod.toml",
       line: 1,
       snippet: "(missing gnomod.toml)",
-      recommendation: "Include `gnomod.toml` with `module` and `gno = \"0.9\"`.",
-    });
+      recommendation: 'Include `gnomod.toml` with `module` and `gno = "0.9"`.',
+    },
+  ];
+}
+
+/**
+ * RG007: Flags OriginCaller() / IsUser() phishing risks in authorization checks.
+ */
+function checkOriginPhishing(files: SourceFile[]): Finding[] {
+  const findings: Finding[] = [];
+  const originRe = /(runtime\.OriginCaller\(\)|\.Origin\(\)\.Address\(\)|\.IsUser\(\))/g;
+
+  for (const file of files) {
+    if (!isGnoCodeFile(file.name)) continue;
+    let m: RegExpExecArray | null;
+    while ((m = originRe.exec(file.content)) !== null) {
+      const line = getLineNumber(file.content, m.index);
+      const snippet = getLineText(file.content, line);
+      const isIsUser = m[0] === ".IsUser()";
+      findings.push({
+        ruleId: "RG007",
+        severity: "high",
+        title: isIsUser
+          ? "Prefer `IsUserCall()` over `IsUser()` for EOA verification"
+          : "Origin-based caller check vulnerable to intermediary realm phishing",
+        file: file.name,
+        line,
+        snippet,
+        recommendation: isIsUser
+          ? "Use `cur.Previous().IsUserCall()` or `runtime.AssertOriginCall()` instead of `IsUser()`."
+          : "Use `cur.Previous().Address()` for direct-caller authorization so malicious intermediary realms cannot impersonate users.",
+        fixPatch: isIsUser
+          ? `- ${snippet}\n+ if !runtime.CurrentRealm().IsUserCall() { panic("EOA only") }`
+          : `- ${snippet}\n+ caller := cur.Previous().Address()`,
+      });
+    }
+  }
+  return findings;
+}
+
+/**
+ * RG008: Flags persisted banker instances stored in package-level variables (capability leak).
+ */
+function checkPersistedBanker(files: SourceFile[]): Finding[] {
+  const findings: Finding[] = [];
+  const bankerVarRe = /(?:var\s+\w+\s+banker\.Banker|\w+\s*=\s*banker\.NewBanker\()/g;
+
+  for (const file of files) {
+    if (!isGnoCodeFile(file.name)) continue;
+    let m: RegExpExecArray | null;
+    while ((m = bankerVarRe.exec(file.content)) !== null) {
+      const line = getLineNumber(file.content, m.index);
+      findings.push({
+        ruleId: "RG008",
+        severity: "high",
+        title: "Persisted banker capability at package scope",
+        file: file.name,
+        line,
+        snippet: getLineText(file.content, line),
+        recommendation:
+          "Never store `banker.Banker` in package-level state; obtain a fresh `banker.NewBanker(banker.BankerTypeRealmSend)` inside the crossing function.",
+      });
+    }
+  }
+  return findings;
+}
+
+/**
+ * RG009: Flags `panic(...)` inside `Render(...)` which breaks `gnoweb` page rendering.
+ */
+function checkRenderPanic(files: SourceFile[]): Finding[] {
+  const findings: Finding[] = [];
+  const renderFnRe = /func\s+Render\s*\([^)]*string\)\s*string\s*\{/g;
+
+  for (const file of files) {
+    if (!isGnoCodeFile(file.name)) continue;
+    let m: RegExpExecArray | null;
+    while ((m = renderFnRe.exec(file.content)) !== null) {
+      const window = file.content.slice(m.index, m.index + 900);
+      const panicMatch = /\bpanic\s*\(/.exec(window);
+      if (panicMatch) {
+        const line = getLineNumber(file.content, m.index + panicMatch.index);
+        findings.push({
+          ruleId: "RG009",
+          severity: "medium",
+          title: "`panic()` inside `Render()` can break `gnoweb` UI",
+          file: file.name,
+          line,
+          snippet: getLineText(file.content, line),
+          recommendation:
+            "Return a friendly Markdown error message (e.g. `404 Not Found`) instead of panicking inside `Render()`.",
+        });
+      }
+    }
+  }
+  return findings;
+}
+
+/**
+ * RG010: Flags `cross(cur)` external calls followed by state mutations (CEI / callback risk).
+ */
+function checkCrossCallOrdering(files: SourceFile[]): Finding[] {
+  const findings: Finding[] = [];
+  const crossCallRe = /\w+\.\w+\s*\(\s*cross\s*\(\s*cur\s*\)/g;
+
+  for (const file of files) {
+    if (!isGnoCodeFile(file.name)) continue;
+    let m: RegExpExecArray | null;
+    while ((m = crossCallRe.exec(file.content)) !== null) {
+      const afterWindow = file.content.slice(m.index, m.index + 300);
+      const mutAfter = /\n\s*[a-zA-Z0-9_.\[\]]+\s*(?:=|\+=|-=|\+\+|--)\s*/.exec(afterWindow);
+      if (mutAfter && !afterWindow.slice(0, mutAfter.index).includes("}")) {
+        const line = getLineNumber(file.content, m.index);
+        findings.push({
+          ruleId: "RG010",
+          severity: "medium",
+          title: "State mutation after `cross(cur)` external realm call (CEI violation)",
+          file: file.name,
+          line,
+          snippet: getLineText(file.content, line),
+          recommendation:
+            "Follow Checks-Effects-Interactions: update local realm state before calling external realms with `cross(cur)`.",
+        });
+      }
+    }
   }
   return findings;
 }
@@ -213,9 +340,13 @@ export function runAllRules(files: SourceFile[], targetPath: string): Finding[] 
   return [
     ...checkInterrealmSafety(files),
     ...checkUnboundedIteration(files),
-    ...checkErrorAndPanicHandling(files),
+    ...checkIgnoredReturns(files),
     ...checkRenderEntrypoint(files, targetPath),
     ...checkUnitTestsPresent(files),
     ...checkMetadataAndDocs(files),
+    ...checkOriginPhishing(files),
+    ...checkPersistedBanker(files),
+    ...checkRenderPanic(files),
+    ...checkCrossCallOrdering(files),
   ];
 }
